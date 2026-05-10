@@ -1,0 +1,49 @@
+
+services:
+
+  # ── Nginx: the front door ──────────────────────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: sandbox-nginx
+    ports:
+      - "80:80"           # host port 80 → container port 80
+    volumes:
+      # Mount our config into the container (read-only)
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Mount conf.d — scripts write here on the HOST and Nginx sees it live
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    networks:
+      - sandbox-global
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Control API (FastAPI) ──────────────────────────────────
+  api:
+    image: python:3.11-slim
+    container_name: sandbox-api
+    working_dir: /app
+    command: >
+      sh -c "pip install -q -r /app/platform/requirements.txt &&
+             uvicorn platform.api:app --host 0.0.0.0 --port 8080 --app-dir /app"
+    volumes:
+      - .:/app                                    # whole repo mounted in
+      - /var/run/docker.sock:/var/run/docker.sock # API can run Docker commands
+    networks:
+      - sandbox-global
+    environment:
+      - PYTHONPATH=/app
+    ports:
+      - "8080:8080"
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
+networks:
+  sandbox-global:
+    external: true
+    name: sandbox-global    # explicit name so other containers can join by name
+    driver: bridge

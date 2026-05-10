@@ -1,0 +1,16 @@
+# Runtime state — never commit these
+envs/
+logs/
+nginx/conf.d/*.conf
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS
+.DS_Store
+*.swp
